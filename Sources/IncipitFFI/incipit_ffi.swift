@@ -568,7 +568,17 @@ public protocol IncipitLibraryProtocol: AnyObject, Sendable {
      */
     func cover(bookId: String) throws  -> Data?
     
+    /**
+     * Default theme id (Catppuccin Mocha).
+     */
+    func defaultTheme()  -> String
+    
     func deleteBook(bookId: String) throws 
+    
+    /**
+     * Removes a custom theme. Built-ins cannot be deleted.
+     */
+    func deleteTheme(id: String) throws 
     
     /**
      * Exports every volume of a book as a standards-compliant EPUB 3,
@@ -620,6 +630,11 @@ public protocol IncipitLibraryProtocol: AnyObject, Sendable {
      */
     func removeBookmark(bookId: String, bookmarkId: String) throws  -> String
     
+    /**
+     * Saves a custom theme from JSON and returns its id.
+     */
+    func saveTheme(themeJson: String) throws  -> String
+    
     func saveUserData(bookId: String, userDataJson: String) throws 
     
     /**
@@ -659,6 +674,17 @@ public protocol IncipitLibraryProtocol: AnyObject, Sendable {
      * Storage schemes this build can mount.
      */
     func storageSchemes()  -> [String]
+    
+    /**
+     * One theme by id, falling back to the default when unknown.
+     */
+    func theme(id: String) throws  -> String
+    
+    /**
+     * Every theme: built-ins plus custom documents from `~/.inci/themes`.
+     * Returns JSON (Theme array).
+     */
+    func themes() throws  -> String
     
     func uninstallExtension(id: String) throws 
     
@@ -832,9 +858,29 @@ open func cover(bookId: String)throws  -> Data?  {
 })
 }
     
+    /**
+     * Default theme id (Catppuccin Mocha).
+     */
+open func defaultTheme() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_default_theme(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
 open func deleteBook(bookId: String)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
     uniffi_incipit_ffi_fn_method_incipitlibrary_delete_book(self.uniffiClonePointer(),
         FfiConverterString.lower(bookId),$0
+    )
+}
+}
+    
+    /**
+     * Removes a custom theme. Built-ins cannot be deleted.
+     */
+open func deleteTheme(id: String)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_delete_theme(self.uniffiClonePointer(),
+        FfiConverterString.lower(id),$0
     )
 }
 }
@@ -946,6 +992,17 @@ open func removeBookmark(bookId: String, bookmarkId: String)throws  -> String  {
 })
 }
     
+    /**
+     * Saves a custom theme from JSON and returns its id.
+     */
+open func saveTheme(themeJson: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_save_theme(self.uniffiClonePointer(),
+        FfiConverterString.lower(themeJson),$0
+    )
+})
+}
+    
 open func saveUserData(bookId: String, userDataJson: String)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
     uniffi_incipit_ffi_fn_method_incipitlibrary_save_user_data(self.uniffiClonePointer(),
         FfiConverterString.lower(bookId),
@@ -1039,6 +1096,28 @@ open func storageFields(scheme: String)throws  -> [ConfigFieldRecord]  {
 open func storageSchemes() -> [String]  {
     return try!  FfiConverterSequenceString.lift(try! rustCall() {
     uniffi_incipit_ffi_fn_method_incipitlibrary_storage_schemes(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * One theme by id, falling back to the default when unknown.
+     */
+open func theme(id: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_theme(self.uniffiClonePointer(),
+        FfiConverterString.lower(id),$0
+    )
+})
+}
+    
+    /**
+     * Every theme: built-ins plus custom documents from `~/.inci/themes`.
+     * Returns JSON (Theme array).
+     */
+open func themes()throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_themes(self.uniffiClonePointer(),$0
     )
 })
 }
@@ -2079,7 +2158,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_cover() != 58596) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_default_theme() != 20705) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_delete_book() != 14696) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_delete_theme() != 63642) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_export_book() != 44279) {
@@ -2109,6 +2194,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_remove_bookmark() != 16080) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_save_theme() != 33913) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_save_user_data() != 37584) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2134,6 +2222,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_storage_schemes() != 49021) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_theme() != 28512) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_themes() != 31067) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_uninstall_extension() != 33144) {

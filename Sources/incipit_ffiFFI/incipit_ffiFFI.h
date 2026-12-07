@@ -301,9 +301,19 @@ RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_chapter_content(void*_Non
 RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_cover(void*_Nonnull ptr, RustBuffer book_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_DEFAULT_THEME
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_DEFAULT_THEME
+RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_default_theme(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_DELETE_BOOK
 #define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_DELETE_BOOK
 void uniffi_incipit_ffi_fn_method_incipitlibrary_delete_book(void*_Nonnull ptr, RustBuffer book_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_DELETE_THEME
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_DELETE_THEME
+void uniffi_incipit_ffi_fn_method_incipitlibrary_delete_theme(void*_Nonnull ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_EXPORT_BOOK
@@ -351,6 +361,11 @@ RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_object(void*_Nonnull ptr,
 RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_remove_bookmark(void*_Nonnull ptr, RustBuffer book_id, RustBuffer bookmark_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_SAVE_THEME
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_SAVE_THEME
+RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_save_theme(void*_Nonnull ptr, RustBuffer theme_json, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_SAVE_USER_DATA
 #define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_SAVE_USER_DATA
 void uniffi_incipit_ffi_fn_method_incipitlibrary_save_user_data(void*_Nonnull ptr, RustBuffer book_id, RustBuffer user_data_json, RustCallStatus *_Nonnull out_status
@@ -394,6 +409,16 @@ RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_storage_fields(void*_Nonn
 #ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_STORAGE_SCHEMES
 #define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_STORAGE_SCHEMES
 RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_storage_schemes(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_THEME
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_THEME
+RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_theme(void*_Nonnull ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_THEMES
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_THEMES
+RustBuffer uniffi_incipit_ffi_fn_method_incipitlibrary_themes(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_FN_METHOD_INCIPITLIBRARY_UNINSTALL_EXTENSION
@@ -727,9 +752,21 @@ uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_cover(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_DEFAULT_THEME
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_DEFAULT_THEME
+uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_default_theme(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_DELETE_BOOK
 #define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_DELETE_BOOK
 uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_delete_book(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_DELETE_THEME
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_DELETE_THEME
+uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_delete_theme(void
     
 );
 #endif
@@ -787,6 +824,12 @@ uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_remove_bookmark(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_SAVE_THEME
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_SAVE_THEME
+uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_save_theme(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_SAVE_USER_DATA
 #define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_SAVE_USER_DATA
 uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_save_user_data(void
@@ -838,6 +881,18 @@ uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_storage_fields(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_STORAGE_SCHEMES
 #define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_STORAGE_SCHEMES
 uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_storage_schemes(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_THEME
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_THEME
+uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_theme(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_THEMES
+#define UNIFFI_FFIDEF_UNIFFI_INCIPIT_FFI_CHECKSUM_METHOD_INCIPITLIBRARY_THEMES
+uint16_t uniffi_incipit_ffi_checksum_method_incipitlibrary_themes(void
     
 );
 #endif

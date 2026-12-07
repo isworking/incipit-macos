@@ -293,7 +293,7 @@ final class PageCanvas: NSView {
 struct PaginatedText: NSViewRepresentable {
     let blocks: [Block]
     let typography: Typography
-    let theme: ReaderTheme
+    let palette: Palette
     let chapterKey: String
 
     @Binding var page: Int
@@ -330,11 +330,11 @@ struct PaginatedText: NSViewRepresentable {
         let attributed = TextBuilder.build(
             blocks: blocks,
             typography: typography,
-            theme: theme,
+            palette: palette,
             imageProvider: imageProvider
         )
 
-        canvas.setForeground(NSColor(theme.foreground))
+        canvas.setForeground(palette.nsReadingText)
 
         if context.coordinator.chapterKey != chapterKey
             || context.coordinator.typography != typography {
@@ -370,11 +370,11 @@ enum TextBuilder {
     static func build(
         blocks: [Block],
         typography: Typography,
-        theme: ReaderTheme,
+        palette: Palette,
         imageProvider: (String) -> NSImage?
     ) -> NSAttributedString {
         let output = NSMutableAttributedString()
-        let colour = NSColor(theme.foreground)
+        let colour = palette.nsReadingText
 
         for (index, block) in blocks.enumerated() {
             if block.kind == "image" {
@@ -440,6 +440,7 @@ enum TextBuilder {
 
                 if let link = run.link {
                     runAttributes[.link] = link
+                    runAttributes[.foregroundColor] = palette.nsLink
                     runAttributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
                 }
 
@@ -541,8 +542,4 @@ enum TextBuilder {
     }
 }
 
-extension NSColor {
-    convenience init(_ color: Color) {
-        self.init(color)
-    }
-}
+

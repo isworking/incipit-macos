@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @EnvironmentObject private var store: LibraryStore
     @EnvironmentObject private var locations: LocationStore
+    @EnvironmentObject private var themes: ThemeStore
 
     @State private var selection: BookSummaryRecord?
     @State private var importing = false
@@ -42,6 +43,32 @@ struct LibraryView: View {
         .toolbar {
             ToolbarItemGroup {
                 Menu {
+                    Picker("Theme", selection: Binding(
+                        get: { themes.active.id },
+                        set: { id in
+                            if let palette = themes.palettes.first(where: { $0.id == id }) {
+                                themes.select(palette)
+                            }
+                        }
+                    )) {
+                        ForEach(themes.palettes) { palette in
+                            Text(palette.name).tag(palette.id)
+                        }
+                    }
+
+                    Picker("Appearance", selection: $themes.appearanceOverride) {
+                        Text("System").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+
+                    Divider()
+
+                    Button("Import Theme…") { importTheme() }
+                    Button("Export Current Theme…") { themes.export(themes.active) }
+
+                    Divider()
+
                     Button("New Library…") { newLibrary() }
                     Button("Add Storage Location…") { showAddStorage = true }
                     Button("Manage Locations…") { showLocations = true }
@@ -128,6 +155,9 @@ struct LibraryView: View {
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .background(themes.active.background)
+        .foregroundStyle(themes.active.text)
         .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         .safeAreaInset(edge: .bottom) {
             Text(store.status)
@@ -174,7 +204,7 @@ struct LibraryView: View {
                     .padding(.top, 80)
                 }
             }
-            .background(Color(white: 0.97))
+            .background(themes.active.background)
             .safeAreaInset(edge: .top) {
                 HStack(spacing: 12) {
                     Text(selection?.title ?? "All books")
@@ -191,11 +221,22 @@ struct LibraryView: View {
                     .pickerStyle(.segmented)
                     .frame(width: 300)
                 }
+                .foregroundStyle(themes.active.text)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 10)
                 .background(.regularMaterial)
             }
         }
+    }
+
+    private func importTheme() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.prompt = "Import"
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        themes.importTheme(from: url)
     }
 
     private func newLibrary() {
@@ -220,6 +261,8 @@ struct LibraryView: View {
 }
 
 private struct BookCard: View {
+    @EnvironmentObject private var themes: ThemeStore
+
     let book: BookSummaryRecord
     let cover: NSImage?
 
@@ -227,7 +270,7 @@ private struct BookCard: View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack {
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(white: 0.88))
+                    .fill(themes.active.surfaceAlt)
 
                 if let cover {
                     Image(nsImage: cover)
@@ -245,17 +288,18 @@ private struct BookCard: View {
 
             Text(book.title)
                 .font(.callout.weight(.medium))
+                .foregroundStyle(themes.active.text)
                 .lineLimit(2)
 
             Text(book.authors.isEmpty ? "Unknown author" : book.authors.joined(separator: ", "))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(themes.active.textMuted)
                 .lineLimit(1)
 
             if let series = book.series {
                 Text(series)
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(themes.active.textMuted.opacity(0.8))
                     .lineLimit(1)
             }
         }
@@ -264,67 +308,130 @@ private struct BookCard: View {
 
 struct ExtensionsView: View {
     @EnvironmentObject private var store: LibraryStore
+    @EnvironmentObject private var themes: ThemeStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var installing = false
+    @State private var error: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Storage and extensions").font(.title3.weight(.semibold))
+                Text("Extensions").font(.title3.weight(.semibold))
                 Spacer()
+                Button("Install bundle…") { installing = true }
                 Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
             }
 
-            Text("Mountable schemes: \(store.schemes.joined(separator: ", "))")
+            Text("Schemes this build can mount: \(store.schemes.joined(separator: ", "))")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(themes.active.textMuted)
 
-            List(store.extensions, id: \.id) { ext in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(ext.name).font(.callout.weight(.medium))
-                        Text(ext.version).font(.caption2).foregroundStyle(.secondary)
+            if let error {
+                Text(error).font(.caption).foregroundStyle(.red)
+            }
 
-                        if ext.builtin {
-                            Text("built in")
+            List {
+                ForEach(store.extensions, id: \.id) { ext in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text(ext.name).font(.callout.weight(.medium))
+
+                            Text(ext.version)
                                 .font(.caption2)
-                                .padding(.horizontal, 5)
-                                .background(.quaternary, in: Capsule())
+                                .foregroundStyle(themes.active.textMuted)
+
+                            if ext.builtin {
+                                Text("built in")
+                                    .font(.caption2)
+                                    .padding(.horizontal, 5)
+                                    .background(themes.active.surfaceAlt, in: Capsule())
+                            }
+
+                            Spacer()
+
+                            if !ext.builtin {
+                                Toggle("Enabled", isOn: Binding(
+                                    get: { ext.enabled },
+                                    set: { enabled in
+                                        do {
+                                            try store.library?.setExtensionEnabled(id: ext.id, enabled: enabled)
+                                        } catch {
+                                            self.error = "\(error)"
+                                        }
+
+                                        store.loadExtensions()
+                                    }
+                                ))
+                                .labelsHidden()
+
+                                Button {
+                                    do {
+                                        try store.library?.uninstallExtension(id: ext.id)
+                                    } catch {
+                                        self.error = "\(error)"
+                                    }
+
+                                    store.loadExtensions()
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(.borderless)
+                            }
                         }
 
-                        if !ext.signature.isEmpty && ext.signature != "unsigned" {
-                            Label(ext.signature, systemImage: "checkmark.seal")
+                        if !ext.description.isEmpty {
+                            Text(ext.description)
+                                .font(.caption)
+                                .foregroundStyle(themes.active.textMuted)
+                        }
+
+                        HStack(spacing: 10) {
+                            Label(ext.schemes.joined(separator: ", "), systemImage: "externaldrive")
                                 .font(.caption2)
-                                .foregroundStyle(.green)
+                                .foregroundStyle(themes.active.textMuted)
+
+                            Label(signatureText(ext), systemImage: signatureIcon(ext))
+                                .font(.caption2)
+                                .foregroundStyle(ext.signature.hasPrefix("signed") ? .green : themes.active.textMuted)
                         }
                     }
-
-                    if !ext.description.isEmpty {
-                        Text(ext.description).font(.caption).foregroundStyle(.secondary)
-                    }
-
-                    Text(ext.schemes.joined(separator: ", ")).font(.caption2).foregroundStyle(.tertiary)
+                    .padding(.vertical, 3)
                 }
-                .padding(.vertical, 2)
             }
-
-            HStack {
-                Button("Install extension bundle…") { installing = true }
-                Spacer()
-            }
+            .scrollContentBackground(.hidden)
         }
         .padding(20)
-        .frame(minWidth: 560, minHeight: 420)
+        .frame(minWidth: 620, minHeight: 480)
+        .background(themes.active.background)
+        .foregroundStyle(themes.active.text)
         .fileImporter(
             isPresented: $installing,
             allowedContentTypes: [UTType(filenameExtension: "zip") ?? .archive],
             allowsMultipleSelection: false
         ) { result in
-            if case let .success(urls) = result, let url = urls.first {
-                _ = try? store.library?.installExtension(zipPath: url.path)
-                store.loadExtensions()
+            switch result {
+            case let .success(urls):
+                guard let url = urls.first else { return }
+
+                do {
+                    _ = try store.library?.installExtension(zipPath: url.path)
+                    store.loadExtensions()
+                } catch {
+                    self.error = "\(error)"
+                }
+            case let .failure(failure):
+                self.error = "\(failure)"
             }
         }
+    }
+
+    private func signatureText(_ ext: ExtensionRecord) -> String {
+        ext.signature.isEmpty ? "unsigned" : ext.signature
+    }
+
+    private func signatureIcon(_ ext: ExtensionRecord) -> String {
+        ext.signature.hasPrefix("signed") ? "checkmark.seal" : "exclamationmark.triangle"
     }
 }

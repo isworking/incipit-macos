@@ -3,6 +3,7 @@ import IncipitFFI
 
 struct ReaderView: View {
     @EnvironmentObject private var store: LibraryStore
+    @EnvironmentObject private var themes: ThemeStore
 
     let book: BookSummaryRecord
     let volume: Volume
@@ -11,7 +12,6 @@ struct ReaderView: View {
     @State private var blocks: [Block] = []
     @State private var page = 0
     @State private var pageCount = 1
-    @State private var theme: ReaderTheme = .day
     @State private var typography = Typography()
     @State private var showContents = false
     @State private var showBookmarks = false
@@ -24,7 +24,7 @@ struct ReaderView: View {
 
     var body: some View {
         ZStack {
-            theme.background.ignoresSafeArea()
+            themes.active.reading.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 if chrome {
@@ -34,7 +34,7 @@ struct ReaderView: View {
                 PaginatedText(
                     blocks: blocks,
                     typography: typography,
-                    theme: theme,
+                    palette: themes.active,
                     chapterKey: chapter?.href ?? "",
                     page: $page,
                     pageCount: $pageCount,
@@ -111,9 +111,16 @@ struct ReaderView: View {
                 }
 
                 Menu {
-                    Picker("Theme", selection: $theme) {
-                        ForEach(ReaderTheme.allCases) { theme in
-                            Text(theme.name).tag(theme)
+                    Picker("Theme", selection: Binding(
+                        get: { themes.active.id },
+                        set: { id in
+                            if let palette = themes.palettes.first(where: { $0.id == id }) {
+                                themes.select(palette)
+                            }
+                        }
+                    )) {
+                        ForEach(themes.palettes) { palette in
+                            Text(palette.name).tag(palette.id)
                         }
                     }
 
@@ -171,7 +178,7 @@ struct ReaderView: View {
 
                 Text(chapter?.title ?? volume.title)
                     .font(.caption)
-                    .foregroundStyle(theme.foreground.opacity(0.6))
+                    .foregroundStyle(themes.active.textMuted)
                     .lineLimit(1)
             }
 
@@ -180,10 +187,10 @@ struct ReaderView: View {
             if volume.chapters.count > 1 {
                 Text("\(chapterIndex + 1)/\(volume.chapters.count)")
                     .font(.caption2)
-                    .foregroundStyle(theme.foreground.opacity(0.5))
+                    .foregroundStyle(themes.active.textMuted)
             }
         }
-        .foregroundStyle(theme.foreground)
+        .foregroundStyle(themes.active.text)
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
     }
@@ -192,7 +199,7 @@ struct ReaderView: View {
         VStack(spacing: 6) {
             ProgressView(value: chapterProgress)
                 .progressViewStyle(.linear)
-                .tint(theme.foreground.opacity(0.35))
+                .tint(themes.active.accent)
 
             HStack {
                 Button {
@@ -208,7 +215,7 @@ struct ReaderView: View {
 
                 Text("Page \(page + 1) of \(max(pageCount, 1))")
                     .font(.caption2)
-                    .foregroundStyle(theme.foreground.opacity(0.5))
+                    .foregroundStyle(themes.active.textMuted)
 
                 Spacer()
 
@@ -221,7 +228,7 @@ struct ReaderView: View {
                 .disabled(chapterIndex >= volume.chapters.count - 1)
                 .keyboardShortcut(.rightArrow, modifiers: [])
             }
-            .foregroundStyle(theme.foreground)
+            .foregroundStyle(themes.active.text)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 10)

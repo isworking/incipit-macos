@@ -91,36 +91,6 @@ struct StoredBookmark: Codable, Identifiable, Hashable {
 
 // MARK: - Theme and typography
 
-enum ReaderTheme: String, CaseIterable, Identifiable {
-    case day, sepia, night
-
-    var id: String { rawValue }
-
-    var name: String {
-        switch self {
-        case .day: "Day"
-        case .sepia: "Sepia"
-        case .night: "Night"
-        }
-    }
-
-    var background: Color {
-        switch self {
-        case .day: Color(white: 1.0)
-        case .sepia: Color(red: 0.96, green: 0.93, blue: 0.85)
-        case .night: Color(red: 0.07, green: 0.07, blue: 0.08)
-        }
-    }
-
-    var foreground: Color {
-        switch self {
-        case .day: Color(white: 0.12)
-        case .sepia: Color(red: 0.28, green: 0.22, blue: 0.14)
-        case .night: Color(red: 0.82, green: 0.82, blue: 0.84)
-        }
-    }
-}
-
 struct Typography: Equatable {
     var size: CGFloat = 18
     var family: String = "New York"
