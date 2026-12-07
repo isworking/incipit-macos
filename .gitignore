@@ -1,4 +1,4 @@
 .build/
+Vendor/libincipit_ffi.a
 .swiftpm/
-*.dylib
-.DS_Store
+*.xcodeproj
