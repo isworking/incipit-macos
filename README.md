@@ -1,21 +1,22 @@
 # Incipit for macOS
 
-The native macOS client for [Incipit](https://github.com/isworking/incipit) —
-a content-addressed ebook library format — built with SwiftUI on the shared
-Rust core (`incipit-ffi` over UniFFI).
+The native macOS client for [Incipit](https://github.com/isworking/incipit), a
+content-addressed ebook library format. It is a SwiftUI app on the shared
+Rust core, through `incipit-ffi` over UniFFI.
 
 ## Status: scaffold
 
-The app builds and runs (`swift run`). The full client is under
-construction; the planned feature set mirrors Google Play Books' reader:
+The app builds and runs (`swift run`). The reader follows the Play Books
+reading model:
 
-- Library: cover grid, sort/filter by author/series/tag, full-text search
-- Reader: paginated chapters, Play Books–style page-turn animation
-  (drag-follow with curl edge), tap zones, keyboard navigation
-- Table of contents drawer, in-book bookmarks and progress sync
-- Day / sepia / night themes, font size and family controls
-- Import (EPUB) and export straight from the toolbar
-- Collections and reading status
+- Library: cover grid, sort and filter by author, series or tag, full-text
+  search.
+- Reader: paginated chapters, page turns that follow the drag with a curl at
+  the page edge, tap zones and keyboard navigation.
+- Table-of-contents drawer, bookmarks, reading progress.
+- Day, sepia and night themes; font size and family controls.
+- EPUB import and export from the toolbar.
+- Collections and reading status.
 
 ## Build
 
@@ -23,6 +24,7 @@ construction; the planned feature set mirrors Google Play Books' reader:
 swift run
 ```
 
-Requires the `incipit-ffi` dynamic library from the
-[incipit](https://github.com/isworking/incipit) repository once the FFI
-wiring lands (see `MakeBindings.md` there).
+The client needs the `incipit-ffi` dynamic library from the
+[incipit](https://github.com/isworking/incipit) repository. The FFI surface
+for library operations exists; the extension and reader calls are still
+being wired up.
