@@ -36,8 +36,9 @@ struct Chapter: Decodable, Identifiable, Hashable {
 struct Block: Decodable, Identifiable {
     let kind: String
     let runs: [Run]
+    let image: String?
 
-    var id: String { "\(kind)-\(runs.first?.text.prefix(16) ?? "")-\(runs.count)" }
+    var id: String { "\(kind)-\(runs.first?.text.prefix(16) ?? "")-\(runs.count)-\(image ?? "")" }
 }
 
 struct Run: Decodable {
@@ -45,6 +46,7 @@ struct Run: Decodable {
     let bold: Bool
     let italic: Bool
     let monospace: Bool
+    let link: String?
 }
 
 // MARK: - User data
@@ -62,11 +64,28 @@ struct StoredUserData: Codable {
     var readingStatus: String?
     var progress: StoredProgress?
     var lastOpenedAt: UInt64?
+    var bookmarks: [StoredBookmark] = []
 
     enum CodingKeys: String, CodingKey {
-        case version, rating, collections, progress
+        case version, rating, collections, progress, bookmarks
         case readingStatus = "reading_status"
         case lastOpenedAt = "last_opened_at"
+    }
+}
+
+struct StoredBookmark: Codable, Identifiable, Hashable {
+    let id: String
+    let volumeId: String
+    let chapterHref: String
+    let fraction: Double
+    let excerpt: String?
+    let createdAt: UInt64
+
+    enum CodingKeys: String, CodingKey {
+        case id, fraction, excerpt
+        case volumeId = "volume_id"
+        case chapterHref = "chapter_href"
+        case createdAt = "created_at"
     }
 }
 
@@ -128,6 +147,27 @@ final class LibraryStore: ObservableObject {
         }
 
         return (NSHomeDirectory() as NSString).appendingPathComponent(".inci")
+    }
+
+    /// Opens a library at any registered location, e.g. fs, s3, GitHub.
+    func openLocation(_ location: LibraryLocation) {
+        do {
+            let library = try IncipitLibrary.openLocation(
+                uri: location.uri,
+                configJson: location.configJson
+            )
+
+            self.library = library
+            self.status = "Opened \(location.name)"
+            self.covers = [:]
+            self.reload()
+            self.loadCovers()
+            self.loadExtensions()
+        } catch {
+            self.library = nil
+            self.books = []
+            self.status = "cannot open \(location.name): \(error)"
+        }
     }
 
     func open(path: String = LibraryStore.defaultLibraryPath) {
@@ -266,6 +306,66 @@ final class LibraryStore: ObservableObject {
         }
 
         return stored
+    }
+
+    // MARK: Bookmarks, rating, status, assets
+
+    func bookmarks(bookId: String) -> [StoredBookmark] {
+        userData(bookId: bookId).bookmarks
+    }
+
+    func addBookmark(bookId: String, volumeId: String, chapterHref: String, fraction: Double, excerpt: String?) {
+        _ = try? library?.addBookmark(
+            bookId: bookId,
+            volumeId: volumeId,
+            chapterHref: chapterHref,
+            fraction: fraction,
+            excerpt: excerpt
+        )
+    }
+
+    func removeBookmark(bookId: String, bookmarkId: String) {
+        _ = try? library?.removeBookmark(bookId: bookId, bookmarkId: bookmarkId)
+    }
+
+    func setRating(_ rating: Int?, for bookId: String) {
+        _ = try? library?.setRating(bookId: bookId, rating: rating.map(UInt8.init))
+    }
+
+    func setTags(bookId: String, tags: [String]) {
+        _ = try? library?.setTags(bookId: bookId, tags: tags)
+    }
+
+    func setCollections(bookId: String, collections: [String]) {
+        _ = try? library?.setCollections(bookId: bookId, collections: collections)
+    }
+
+    func setStatus(_ status: String?, for bookId: String) {
+        _ = try? library?.setReadingStatus(bookId: bookId, status: status)
+    }
+
+    /// Image bytes for a chapter asset, e.g. an `<img src>` inside a chapter.
+    func asset(bookId: String, volumeId: String, href: String) -> NSImage? {
+        guard let library,
+              let bytes = try? library.asset(bookId: bookId, volumeId: volumeId, href: href)
+        else {
+            return nil
+        }
+
+        return NSImage(data: bytes)
+    }
+
+    func updateMetadata(bookId: String, patch: [String: Any], overwrite: Bool) {
+        guard let data = try? JSONSerialization.data(withJSONObject: patch),
+              let json = String(data: data, encoding: .utf8)
+        else {
+            return
+        }
+
+        _ = try? library?.applyMetadataPatch(bookId: bookId, patchJson: json, overwrite: overwrite)
+
+        reload()
+        loadCovers()
     }
 
     func saveProgress(bookId: String, volumeId: String, chapterHref: String, percent: Double) {

@@ -14,7 +14,9 @@ struct ReaderView: View {
     @State private var theme: ReaderTheme = .day
     @State private var typography = Typography()
     @State private var showContents = false
+    @State private var showBookmarks = false
     @State private var chrome = true
+    @State private var bookmarks: [StoredBookmark] = []
 
     private var chapter: Chapter? {
         volume.chapters.indices.contains(chapterIndex) ? volume.chapters[chapterIndex] : nil
@@ -41,6 +43,12 @@ struct ReaderView: View {
                     },
                     onChapterBoundary: { direction in
                         moveChapter(direction)
+                    },
+                    onLink: { target in
+                        follow(link: target)
+                    },
+                    imageProvider: { src in
+                        resolveImage(src)
                     }
                 )
                 .padding(.horizontal, 44)
@@ -58,6 +66,48 @@ struct ReaderView: View {
                     showContents = true
                 } label: {
                     Label("Contents", systemImage: "list.bullet")
+                }
+
+                Button {
+                    addBookmark()
+                } label: {
+                    Label("Bookmark", systemImage: "bookmark")
+                }
+                .help("Bookmark this page")
+
+                Button {
+                    bookmarks = store.bookmarks(bookId: book.id)
+                    showBookmarks = true
+                } label: {
+                    Label("Bookmarks", systemImage: "bookmark.fill")
+                }
+                .help("Saved bookmarks")
+
+                Menu {
+                    Picker("Rating", selection: Binding(
+                        get: { store.userData(bookId: book.id).rating ?? 0 },
+                        set: { store.setRating($0 == 0 ? nil : $0, for: book.id) }
+                    )) {
+                        Text("Unrated").tag(0)
+
+                        ForEach(1...10, id: \.self) { value in
+                            Text("\(value)").tag(value)
+                        }
+                    }
+
+                    Divider()
+
+                    Picker("Status", selection: Binding(
+                        get: { store.userData(bookId: book.id).readingStatus ?? "" },
+                        set: { store.setStatus($0.isEmpty ? nil : $0, for: book.id) }
+                    )) {
+                        Text("None").tag("")
+                        Text("Unread").tag("unread")
+                        Text("Reading").tag("reading")
+                        Text("Finished").tag("finished")
+                    }
+                } label: {
+                    Label("Mark", systemImage: "star")
                 }
 
                 Menu {
@@ -82,6 +132,26 @@ struct ReaderView: View {
                     Label("Appearance", systemImage: "textformat")
                 }
             }
+        }
+        .sheet(isPresented: $showBookmarks) {
+            BookmarksView(
+                bookmarks: bookmarks,
+                chapters: volume.chapters,
+                onSelect: { bookmark in
+                    if let index = volume.chapters.firstIndex(where: { $0.href == bookmark.chapterHref }) {
+                        loadChapter(index)
+
+                        let target = Int((bookmark.fraction * Double(max(pageCount, 1))).rounded())
+                        page = max(0, min(target, pageCount - 1))
+                    }
+
+                    showBookmarks = false
+                },
+                onDelete: { bookmark in
+                    store.removeBookmark(bookId: book.id, bookmarkId: bookmark.id)
+                    bookmarks = store.bookmarks(bookId: book.id)
+                }
+            )
         }
         .sheet(isPresented: $showContents) {
             ContentsView(volume: volume, current: chapterIndex) { index in
@@ -183,9 +253,58 @@ struct ReaderView: View {
         if blocks.isEmpty {
             blocks = [
                 Block(kind: "paragraph", runs: [
-                    Run(text: "This chapter could not be rendered.", bold: false, italic: true, monospace: false)
-                ])
+                    Run(
+                        text: "This chapter could not be rendered.",
+                        bold: false,
+                        italic: true,
+                        monospace: false,
+                        link: nil
+                    )
+                ], image: nil)
             ]
+        }
+    }
+
+    /// Resolves a chapter-relative href to a volume-relative path.
+    private func resolve(_ href: String, relativeTo base: String) -> String {
+        let decoded = href.removingPercentEncoding ?? href
+        let path = decoded.split(separator: "#").first.map(String.init) ?? decoded
+
+        if path.hasPrefix("/") {
+            return String(path.dropFirst())
+        }
+
+        var components = base.split(separator: "/").map(String.init)
+        components.removeLast()
+
+        for part in path.split(separator: "/") {
+            switch part {
+            case ".": continue
+            case "..": if !components.isEmpty { components.removeLast() }
+            default: components.append(String(part))
+            }
+        }
+
+        return components.joined(separator: "/")
+    }
+
+    private func resolveImage(_ src: String) -> NSImage? {
+        guard let chapter else { return nil }
+
+        let path = resolve(src, relativeTo: chapter.href)
+
+        return store.asset(bookId: book.id, volumeId: volume.id, href: path)
+    }
+
+    /// Footnote and cross-reference links: jump when the target is another
+    /// chapter of this volume, ignore in-page anchors.
+    private func follow(link target: String) {
+        guard let chapter else { return }
+
+        let path = resolve(target, relativeTo: chapter.href)
+
+        if let index = volume.chapters.firstIndex(where: { $0.href == path }) {
+            loadChapter(index)
         }
     }
 
@@ -195,6 +314,23 @@ struct ReaderView: View {
         guard volume.chapters.indices.contains(target) else { return }
 
         loadChapter(target)
+    }
+
+    private func addBookmark() {
+        guard let chapter else { return }
+
+        let fraction = pageCount <= 1 ? 0 : Double(page) / Double(pageCount - 1)
+        let excerpt = blocks.first { $0.kind == "paragraph" }?.runs.map(\.text).joined()
+
+        store.addBookmark(
+            bookId: book.id,
+            volumeId: volume.id,
+            chapterHref: chapter.href,
+            fraction: fraction,
+            excerpt: excerpt.map { String($0.prefix(80)) }
+        )
+
+        bookmarks = store.bookmarks(bookId: book.id)
     }
 
     private func restore() {

@@ -400,6 +400,22 @@ fileprivate final class UniffiHandleMap<T>: @unchecked Sendable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt8: FfiConverterPrimitive {
+    typealias FfiType = UInt8
+    typealias SwiftType = UInt8
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt8 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: UInt8, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
     typealias FfiType = UInt64
     typealias SwiftType = UInt64
@@ -410,6 +426,22 @@ fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
 
     public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
         writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterDouble: FfiConverterPrimitive {
+    typealias FfiType = Double
+    typealias SwiftType = Double
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Double {
+        return try lift(readDouble(&buf))
+    }
+
+    public static func write(_ value: Double, into buf: inout [UInt8]) {
+        writeDouble(&buf, lower(value))
     }
 }
 
@@ -502,11 +534,22 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 public protocol IncipitLibraryProtocol: AnyObject, Sendable {
     
     /**
+     * Adds a bookmark and returns the updated user data JSON.
+     */
+    func addBookmark(bookId: String, volumeId: String, chapterHref: String, fraction: Double, excerpt: String?) throws  -> String
+    
+    /**
      * Applies a metadata patch (JSON) to a book and returns the updated
      * manifest JSON. Fetching metadata is a client concern; this only writes
      * what the client decided.
      */
     func applyMetadataPatch(bookId: String, patchJson: String, overwrite: Bool) throws  -> String
+    
+    /**
+     * Bytes of an asset referenced by a chapter, resolved through the
+     * volume's asset manifest. Used for images inside chapters.
+     */
+    func asset(bookId: String, volumeId: String, href: String) throws  -> Data?
     
     /**
      * A chapter as styled text blocks (JSON), for clients that render books
@@ -572,6 +615,11 @@ public protocol IncipitLibraryProtocol: AnyObject, Sendable {
      */
     func object(digestHex: String) throws  -> Data
     
+    /**
+     * Removes a bookmark by id and returns the updated user data JSON.
+     */
+    func removeBookmark(bookId: String, bookmarkId: String) throws  -> String
+    
     func saveUserData(bookId: String, userDataJson: String) throws 
     
     /**
@@ -579,7 +627,33 @@ public protocol IncipitLibraryProtocol: AnyObject, Sendable {
      */
     func search(term: String) throws  -> [SearchHitRecord]
     
+    /**
+     * Replaces the reader's shelves for a book and returns the user data.
+     */
+    func setCollections(bookId: String, collections: [String]) throws  -> String
+    
     func setExtensionEnabled(id: String, enabled: Bool) throws 
+    
+    /**
+     * Sets a rating (0–10, or nil to clear) and returns the user data JSON.
+     */
+    func setRating(bookId: String, rating: UInt8?) throws  -> String
+    
+    /**
+     * Sets the reading status and returns the user data JSON.
+     */
+    func setReadingStatus(bookId: String, status: String?) throws  -> String
+    
+    /**
+     * Replaces a book's tags (user-owned labels, kept separate from the
+     * publisher subjects) and returns the manifest JSON.
+     */
+    func setTags(bookId: String, tags: [String]) throws  -> String
+    
+    /**
+     * Configuration fields a client should render for a scheme.
+     */
+    func storageFields(scheme: String) throws  -> [ConfigFieldRecord]
     
     /**
      * Storage schemes this build can mount.
@@ -676,6 +750,21 @@ public static func openLocation(uri: String, configJson: String)throws  -> Incip
 
     
     /**
+     * Adds a bookmark and returns the updated user data JSON.
+     */
+open func addBookmark(bookId: String, volumeId: String, chapterHref: String, fraction: Double, excerpt: String?)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_add_bookmark(self.uniffiClonePointer(),
+        FfiConverterString.lower(bookId),
+        FfiConverterString.lower(volumeId),
+        FfiConverterString.lower(chapterHref),
+        FfiConverterDouble.lower(fraction),
+        FfiConverterOptionString.lower(excerpt),$0
+    )
+})
+}
+    
+    /**
      * Applies a metadata patch (JSON) to a book and returns the updated
      * manifest JSON. Fetching metadata is a client concern; this only writes
      * what the client decided.
@@ -686,6 +775,20 @@ open func applyMetadataPatch(bookId: String, patchJson: String, overwrite: Bool)
         FfiConverterString.lower(bookId),
         FfiConverterString.lower(patchJson),
         FfiConverterBool.lower(overwrite),$0
+    )
+})
+}
+    
+    /**
+     * Bytes of an asset referenced by a chapter, resolved through the
+     * volume's asset manifest. Used for images inside chapters.
+     */
+open func asset(bookId: String, volumeId: String, href: String)throws  -> Data?  {
+    return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_asset(self.uniffiClonePointer(),
+        FfiConverterString.lower(bookId),
+        FfiConverterString.lower(volumeId),
+        FfiConverterString.lower(href),$0
     )
 })
 }
@@ -831,6 +934,18 @@ open func object(digestHex: String)throws  -> Data  {
 })
 }
     
+    /**
+     * Removes a bookmark by id and returns the updated user data JSON.
+     */
+open func removeBookmark(bookId: String, bookmarkId: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_remove_bookmark(self.uniffiClonePointer(),
+        FfiConverterString.lower(bookId),
+        FfiConverterString.lower(bookmarkId),$0
+    )
+})
+}
+    
 open func saveUserData(bookId: String, userDataJson: String)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
     uniffi_incipit_ffi_fn_method_incipitlibrary_save_user_data(self.uniffiClonePointer(),
         FfiConverterString.lower(bookId),
@@ -850,12 +965,72 @@ open func search(term: String)throws  -> [SearchHitRecord]  {
 })
 }
     
+    /**
+     * Replaces the reader's shelves for a book and returns the user data.
+     */
+open func setCollections(bookId: String, collections: [String])throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_set_collections(self.uniffiClonePointer(),
+        FfiConverterString.lower(bookId),
+        FfiConverterSequenceString.lower(collections),$0
+    )
+})
+}
+    
 open func setExtensionEnabled(id: String, enabled: Bool)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
     uniffi_incipit_ffi_fn_method_incipitlibrary_set_extension_enabled(self.uniffiClonePointer(),
         FfiConverterString.lower(id),
         FfiConverterBool.lower(enabled),$0
     )
 }
+}
+    
+    /**
+     * Sets a rating (0–10, or nil to clear) and returns the user data JSON.
+     */
+open func setRating(bookId: String, rating: UInt8?)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_set_rating(self.uniffiClonePointer(),
+        FfiConverterString.lower(bookId),
+        FfiConverterOptionUInt8.lower(rating),$0
+    )
+})
+}
+    
+    /**
+     * Sets the reading status and returns the user data JSON.
+     */
+open func setReadingStatus(bookId: String, status: String?)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_set_reading_status(self.uniffiClonePointer(),
+        FfiConverterString.lower(bookId),
+        FfiConverterOptionString.lower(status),$0
+    )
+})
+}
+    
+    /**
+     * Replaces a book's tags (user-owned labels, kept separate from the
+     * publisher subjects) and returns the manifest JSON.
+     */
+open func setTags(bookId: String, tags: [String])throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_set_tags(self.uniffiClonePointer(),
+        FfiConverterString.lower(bookId),
+        FfiConverterSequenceString.lower(tags),$0
+    )
+})
+}
+    
+    /**
+     * Configuration fields a client should render for a scheme.
+     */
+open func storageFields(scheme: String)throws  -> [ConfigFieldRecord]  {
+    return try  FfiConverterSequenceTypeConfigFieldRecord.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_incipit_ffi_fn_method_incipitlibrary_storage_fields(self.uniffiClonePointer(),
+        FfiConverterString.lower(scheme),$0
+    )
+})
 }
     
     /**
@@ -1069,6 +1244,125 @@ public func FfiConverterTypeBookSummaryRecord_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypeBookSummaryRecord_lower(_ value: BookSummaryRecord) -> RustBuffer {
     return FfiConverterTypeBookSummaryRecord.lower(value)
+}
+
+
+/**
+ * One field of a storage backend's configuration form.
+ */
+public struct ConfigFieldRecord {
+    public var name: String
+    public var label: String
+    public var description: String
+    /**
+     * "text", "secret" or "bool".
+     */
+    public var kind: String
+    public var required: Bool
+    public var secret: Bool
+    public var `default`: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, label: String, description: String, 
+        /**
+         * "text", "secret" or "bool".
+         */kind: String, required: Bool, secret: Bool, `default`: String?) {
+        self.name = name
+        self.label = label
+        self.description = description
+        self.kind = kind
+        self.required = required
+        self.secret = secret
+        self.`default` = `default`
+    }
+}
+
+#if compiler(>=6)
+extension ConfigFieldRecord: Sendable {}
+#endif
+
+
+extension ConfigFieldRecord: Equatable, Hashable {
+    public static func ==(lhs: ConfigFieldRecord, rhs: ConfigFieldRecord) -> Bool {
+        if lhs.name != rhs.name {
+            return false
+        }
+        if lhs.label != rhs.label {
+            return false
+        }
+        if lhs.description != rhs.description {
+            return false
+        }
+        if lhs.kind != rhs.kind {
+            return false
+        }
+        if lhs.required != rhs.required {
+            return false
+        }
+        if lhs.secret != rhs.secret {
+            return false
+        }
+        if lhs.`default` != rhs.`default` {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(name)
+        hasher.combine(label)
+        hasher.combine(description)
+        hasher.combine(kind)
+        hasher.combine(required)
+        hasher.combine(secret)
+        hasher.combine(`default`)
+    }
+}
+
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfigFieldRecord: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfigFieldRecord {
+        return
+            try ConfigFieldRecord(
+                name: FfiConverterString.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                description: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterString.read(from: &buf), 
+                required: FfiConverterBool.read(from: &buf), 
+                secret: FfiConverterBool.read(from: &buf), 
+                default: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfigFieldRecord, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.description, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterBool.write(value.required, into: &buf)
+        FfiConverterBool.write(value.secret, into: &buf)
+        FfiConverterOptionString.write(value.`default`, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfigFieldRecord_lift(_ buf: RustBuffer) throws -> ConfigFieldRecord {
+    return try FfiConverterTypeConfigFieldRecord.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfigFieldRecord_lower(_ value: ConfigFieldRecord) -> RustBuffer {
+    return FfiConverterTypeConfigFieldRecord.lower(value)
 }
 
 
@@ -1558,6 +1852,30 @@ extension FfiError: Foundation.LocalizedError {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionUInt8: FfiConverterRustBuffer {
+    typealias SwiftType = UInt8?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt8.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt8.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
     typealias SwiftType = String?
 
@@ -1656,6 +1974,31 @@ fileprivate struct FfiConverterSequenceTypeBookSummaryRecord: FfiConverterRustBu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeConfigFieldRecord: FfiConverterRustBuffer {
+    typealias SwiftType = [ConfigFieldRecord]
+
+    public static func write(_ value: [ConfigFieldRecord], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeConfigFieldRecord.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ConfigFieldRecord] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ConfigFieldRecord]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeConfigFieldRecord.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeExtensionRecord: FfiConverterRustBuffer {
     typealias SwiftType = [ExtensionRecord]
 
@@ -1718,7 +2061,13 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_add_bookmark() != 10350) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_apply_metadata_patch() != 54334) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_asset() != 26971) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_chapter_blocks() != 7454) {
@@ -1757,13 +2106,31 @@ private let initializationResult: InitializationResult = {
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_object() != 3815) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_remove_bookmark() != 16080) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_save_user_data() != 37584) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_search() != 21265) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_set_collections() != 32286) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_set_extension_enabled() != 1415) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_set_rating() != 26902) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_set_reading_status() != 26049) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_set_tags() != 18269) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_incipit_ffi_checksum_method_incipitlibrary_storage_fields() != 38624) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_incipit_ffi_checksum_method_incipitlibrary_storage_schemes() != 49021) {

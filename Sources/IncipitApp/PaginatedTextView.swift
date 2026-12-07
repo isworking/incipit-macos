@@ -19,6 +19,7 @@ final class PageCanvas: NSView {
 
     var onPageChange: ((Int, Int) -> Void)?
     var onTap: ((CGFloat) -> Void)?
+    var onLink: ((String) -> Void)?
     var onPageTurn: ((Int) -> Void)?
 
     var foreground: NSColor = .textColor {
@@ -168,6 +169,12 @@ final class PageCanvas: NSView {
 
     @objc private func handleClick(_ recognizer: NSClickGestureRecognizer) {
         let point = recognizer.location(in: self)
+
+        if let link = link(at: point) {
+            onLink?(link)
+            return
+        }
+
         let fraction = point.x / max(bounds.width, 1)
 
         if fraction < 0.3 {
@@ -205,6 +212,24 @@ final class PageCanvas: NSView {
         default:
             break
         }
+    }
+
+    /// Resolves a click to a link target, so footnotes and cross-references
+    /// work without an HTML view.
+    private func link(at point: CGPoint) -> String? {
+        guard page < containers.count else { return nil }
+
+        let container = containers[page]
+
+        let usedRect = layoutManager.usedRect(for: container)
+        let origin = CGPoint(x: point.x, y: point.y - usedRect.minY)
+
+        let glyphIndex = layoutManager.glyphIndex(for: origin, in: container)
+        let charIndex = layoutManager.characterIndexForGlyph(at: glyphIndex)
+
+        guard charIndex < textStorage.length else { return nil }
+
+        return textStorage.attribute(.link, at: charIndex, effectiveRange: nil) as? String
     }
 
     func turn(_ direction: Int) {
@@ -276,6 +301,8 @@ struct PaginatedText: NSViewRepresentable {
 
     var onPageChange: (Int, Int) -> Void
     var onChapterBoundary: (Int) -> Void
+    var onLink: (String) -> Void
+    var imageProvider: (String) -> NSImage?
 
     func makeNSView(context: Context) -> PageCanvas {
         let canvas = PageCanvas()
@@ -292,11 +319,20 @@ struct PaginatedText: NSViewRepresentable {
             onChapterBoundary(direction)
         }
 
+        canvas.onLink = { target in
+            onLink(target)
+        }
+
         return canvas
     }
 
     func updateNSView(_ canvas: PageCanvas, context: Context) {
-        let attributed = TextBuilder.build(blocks: blocks, typography: typography, theme: theme)
+        let attributed = TextBuilder.build(
+            blocks: blocks,
+            typography: typography,
+            theme: theme,
+            imageProvider: imageProvider
+        )
 
         canvas.setForeground(NSColor(theme.foreground))
 
@@ -331,11 +367,47 @@ struct PaginatedText: NSViewRepresentable {
 
 /// Turns core's styled blocks into an attributed string.
 enum TextBuilder {
-    static func build(blocks: [Block], typography: Typography, theme: ReaderTheme) -> NSAttributedString {
+    static func build(
+        blocks: [Block],
+        typography: Typography,
+        theme: ReaderTheme,
+        imageProvider: (String) -> NSImage?
+    ) -> NSAttributedString {
         let output = NSMutableAttributedString()
         let colour = NSColor(theme.foreground)
 
         for (index, block) in blocks.enumerated() {
+            if block.kind == "image" {
+                if let src = block.image, let image = imageProvider(src) {
+                    let attachment = NSTextAttachment()
+                    attachment.image = image
+
+                    // Fit the picture to the text column, keeping its ratio.
+                    let maxWidth = 520.0
+                    let ratio = image.size.height / max(image.size.width, 1)
+                    let width = min(image.size.width, maxWidth)
+
+                    attachment.bounds = CGRect(
+                        x: 0,
+                        y: 0,
+                        width: width,
+                        height: width * ratio
+                    )
+
+                    let paragraph = NSMutableAttributedString(attachment: attachment)
+                    paragraph.append(NSAttributedString(string: "\n"))
+                    paragraph.addAttribute(
+                        .paragraphStyle,
+                        value: paragraphStyle(typography: typography, before: 14, after: 14),
+                        range: NSRange(location: 0, length: paragraph.length)
+                    )
+
+                    output.append(paragraph)
+                }
+
+                continue
+            }
+
             if block.kind == "rule" {
                 let rule = NSMutableAttributedString(string: "\u{2022}\u{2022}\u{2022}\n")
 
@@ -359,12 +431,19 @@ enum TextBuilder {
             let paragraph = NSMutableAttributedString()
 
             for run in block.runs {
-                paragraph.append(NSAttributedString(string: run.text, attributes: attributes(
+                var runAttributes = attributes(
                     for: run,
                     kind: block.kind,
                     typography: typography,
                     colour: colour
-                )))
+                )
+
+                if let link = run.link {
+                    runAttributes[.link] = link
+                    runAttributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+                }
+
+                paragraph.append(NSAttributedString(string: run.text, attributes: runAttributes))
             }
 
             let style = paragraphStyle(

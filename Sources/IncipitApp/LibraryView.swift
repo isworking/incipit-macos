@@ -4,12 +4,32 @@ import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @EnvironmentObject private var store: LibraryStore
+    @EnvironmentObject private var locations: LocationStore
 
     @State private var selection: BookSummaryRecord?
     @State private var importing = false
     @State private var showExtensions = false
+    @State private var showLocations = false
+    @State private var showAddStorage = false
+    @State private var showMetadata = false
+    @State private var sortKey = "title"
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 24)]
+
+    private var sortedBooks: [BookSummaryRecord] {
+        store.books.sorted { left, right in
+            switch sortKey {
+            case "author":
+                return (left.authors.first ?? "") < (right.authors.first ?? "")
+            case "added":
+                return left.addedAt > right.addedAt
+            case "series":
+                return (left.series ?? "~") < (right.series ?? "~")
+            default:
+                return left.sortTitle < right.sortTitle
+            }
+        }
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -21,6 +41,18 @@ struct LibraryView: View {
         .onChange(of: store.query) { _, _ in store.reload() }
         .toolbar {
             ToolbarItemGroup {
+                Menu {
+                    Button("New Library…") { newLibrary() }
+                    Button("Add Storage Location…") { showAddStorage = true }
+                    Button("Manage Locations…") { showLocations = true }
+                    Divider()
+                    Button("Import EPUB…") { importing = true }
+                    Button("Edit Metadata…") { showMetadata = true }
+                        .disabled(selection == nil)
+                } label: {
+                    Label("Library", systemImage: "books.vertical")
+                }
+
                 Button {
                     importing = true
                 } label: {
@@ -49,9 +81,33 @@ struct LibraryView: View {
             ExtensionsView()
                 .environmentObject(store)
         }
+        .sheet(isPresented: $showLocations) {
+            LocationsView()
+                .environmentObject(store)
+                .environmentObject(locations)
+        }
+        .sheet(isPresented: $showAddStorage) {
+            AddStorageView()
+                .environmentObject(store)
+                .environmentObject(locations)
+        }
+        .sheet(isPresented: $showMetadata) {
+            if let book = selection {
+                MetadataEditor(book: book)
+                    .environmentObject(store)
+            }
+        }
         .task {
             if store.library == nil {
-                store.open()
+                if let location = locations.active {
+                    store.openLocation(location)
+                } else {
+                    store.open()
+                }
+
+                if let first = store.books.first {
+                    selection = first
+                }
             }
         }
     }
@@ -59,7 +115,7 @@ struct LibraryView: View {
     private var sidebar: some View {
         List(selection: $selection) {
             Section("Books") {
-                ForEach(store.books, id: \.id) { book in
+                ForEach(sortedBooks, id: \.id) { book in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(book.title).lineLimit(1)
                         Text(book.authors.joined(separator: ", "))
@@ -92,11 +148,18 @@ struct LibraryView: View {
         } else {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 24) {
-                    ForEach(store.books, id: \.id) { book in
+                    ForEach(sortedBooks, id: \.id) { book in
                         BookCard(book: book, cover: store.covers[book.id])
                             .onTapGesture { selection = book }
                             .contextMenu {
                                 Button("Export EPUB") { store.export(book) }
+                                Menu("Status") {
+                                    Button("Unread") { store.setStatus("unread", for: book.id) }
+                                    Button("Reading") { store.setStatus("reading", for: book.id) }
+                                    Button("Finished") { store.setStatus("finished", for: book.id) }
+                                    Divider()
+                                    Button("Clear") { store.setStatus(nil, for: book.id) }
+                                }
                             }
                     }
                 }
@@ -112,7 +175,47 @@ struct LibraryView: View {
                 }
             }
             .background(Color(white: 0.97))
+            .safeAreaInset(edge: .top) {
+                HStack(spacing: 12) {
+                    Text(selection?.title ?? "All books")
+                        .font(.title2.weight(.semibold))
+
+                    Spacer()
+
+                    Picker("Sort", selection: $sortKey) {
+                        Text("Title").tag("title")
+                        Text("Author").tag("author")
+                        Text("Added").tag("added")
+                        Text("Series").tag("series")
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 300)
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 10)
+                .background(.regularMaterial)
+            }
         }
+    }
+
+    private func newLibrary() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Create library"
+        panel.message = "Choose a folder for the new library."
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        let location = LibraryLocation(
+            name: url.lastPathComponent,
+            uri: "fs://",
+            configJson: "{\"path\":\"\(url.path)\"}"
+        )
+
+        store.openLocation(location)
+        locations.add(location)
     }
 }
 

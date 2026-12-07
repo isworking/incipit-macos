@@ -3,12 +3,14 @@ import SwiftUI
 @main
 struct IncipitApp: App {
     @StateObject private var store = LibraryStore()
+    @StateObject private var locations = LocationStore()
 
     var body: some Scene {
         WindowGroup {
             LibraryView()
                 .environmentObject(store)
-                .frame(minWidth: 900, minHeight: 620)
+                .environmentObject(locations)
+                .frame(minWidth: 960, minHeight: 640)
         }
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
